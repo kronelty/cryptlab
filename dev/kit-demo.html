@@ -1,0 +1,80 @@
+<!doctype html>
+<!-- Gallery of every K (kit) component — open in a browser, or `node dev/kit-shot.js` for dev/shots/kit.png -->
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="../css/core.css">
+<style>body { overflow: auto; padding: 16px; user-select: text; } #g { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start; }</style>
+</head>
+<body>
+<div id="g"></div>
+<script src="../js/crypto.js"></script>
+<script src="../js/kit.js"></script>
+<script>
+const h = K.h, g = document.getElementById('g');
+const key = C.unhex('000102030405060708090a0b0c0d0e0f'), key2 = C.unhex('f0e0d0c0b0a090807060504030201000');
+const text = C.utf8('ATTACK AT DAWN!!'), ct = C.aes.encryptBlock(text, C.aes.expandKey(key));
+
+// controls
+const out = h('span', { class: 'mono dim' }, '…');
+g.append(K.card('controls',
+  K.row(K.button('저장', () => (out.textContent = 'click'), { kind: 'primary', icon: '💾', t: 'save' }), K.button('공격', null, { kind: 'danger', icon: '🦹' }), K.button('', null, { icon: '↺' }), K.button('작게', null, { sm: true })),
+  K.row(K.toggle('🔐 암호화', true, (v) => (out.textContent = 'toggle ' + v), { kind: 'cipher' }), K.toggle('RAW', false, null, { kind: 'danger' })),
+  K.seg([{ value: 'ecb', label: 'ECB' }, { value: 'cbc', label: 'CBC' }, { value: 'xts', label: 'XTS', kind: 'safe' }], 'cbc', (v) => (out.textContent = 'seg ' + v)),
+  K.slider({ label: '반복', min: 0, max: 20, value: 10, fmt: (v) => K.fmt.pow2(v), onInput: (v) => (out.textContent = 'slider ' + v), kind: 'key' }),
+  K.row(K.tag('평문', 'plain'), K.tag('암호문', 'cipher'), K.tag('키', 'key'), K.tag('섹터#', 'tweak'), K.tag('안전', 'safe'), K.tag('공격', 'danger'), out)));
+
+// bytes + bits
+const flipped = C.flipBit(text, 7);
+g.append(K.card('K.bytes / K.bits',
+  K.bytes(text, { kind: 'plain' }), K.bytes(text, { kind: 'plain', ascii: true }),
+  K.bytes(ct, { kind: 'cipher', diff: C.aes.encryptBlock(flipped, C.aes.expandKey(key)) }),
+  K.bytes(key, { kind: 'key', size: 'l', cols: 8 }), K.bytes(C.rng(1).bytes(64), { kind: 'cipher', size: 's', cols: 32 }),
+  K.bits(text.subarray(0, 4), { kind: 'plain', diff: flipped.subarray(0, 4) }), K.bits(key.subarray(0, 2), { kind: 'key', size: 'l', onToggle: (i) => (out.textContent = 'bit ' + i) })));
+
+// art + pixels + geometry
+const plain = K.img.toDisk(K.art('penguin'));
+const ecb = C.ecb.encrypt(plain, key), xts = C.xts.encryptDisk(plain, key, key2);
+const pxE = K.pixels(K.img.fromDisk(ecb), { kind: 'cipher', grid: 16, onPick: (x, y) => { pxE.clearBoxes(); const r = K.img.sectorRect(K.img.sectorAt(x, y)); pxE.box(r.x, r.y, r.w, r.h, 'tweak'); } });
+const r5 = K.img.blockRect(5 * 16 + 3);
+pxE.box(r5.x, r5.y, r5.w, r5.h, 'danger');
+g.append(K.card('K.art → K.img.toDisk → cipher → K.pixels', K.row(K.pixels(K.art('penguin'), { grid: 16 }), pxE, K.pixels(K.img.fromDisk(xts), { kind: 'cipher' })),
+  K.row(K.ART_NAMES.concat(['text:TOP\nSECRET']).map((n) => K.pixels(K.art(n), { scale: 0.75 })))));
+
+// compare
+g.append(K.card('K.compare', K.compare(K.pixels(K.art('heart')), K.pixels(K.img.fromDisk(C.xts.encryptDisk(K.img.toDisk(K.art('heart')), key, key2)), { kind: 'cipher' }), { at: 0.45 })));
+
+// sectors
+const sg = K.sectors({ n: 48, cols: 12, size: 30, numbers: true, onClick: (i) => sg.set(i, { kind: 'cipher', text: '🔒', pop: true }) });
+sg.fill((i) => (i < 4 ? { kind: 'meta' } : i < 12 ? { kind: 'plain', text: '📄' } : i < 16 ? { kind: 'plain', ghost: true, text: '🐧' } : i < 20 ? { kind: 'cipher', hot: true } : i < 24 ? { kind: 'key' } : i < 28 ? { kind: 'danger', text: '☠' } : i < 32 ? { kind: 'tweak', off: true } : { kind: 'free' }));
+g.append(K.card('K.sectors', sg));
+
+// flow
+const f = K.flow({
+  w: 760, h: 250,
+  nodes: [
+    { id: 'pw', x: 60, y: 60, icon: '🔤', label: '비밀번호', kind: 'plain' },
+    { id: 'salt', x: 60, y: 180, icon: '🧂', label: 'salt', kind: 'tweak' },
+    { id: 'kdf', x: 220, y: 120, icon: '⚙️', label: 'KDF', kind: 'meta' },
+    { id: 'kek', x: 380, y: 120, icon: '🗝', label: 'KEK', kind: 'key', sub: '3f a9 …' },
+    { id: 'dek', x: 540, y: 120, icon: '🔑', label: 'DEK', kind: 'key' },
+    { id: 'disk', x: 700, y: 120, icon: '💽', label: '디스크', kind: 'cipher' },
+    { id: 'evil', x: 540, y: 215, icon: '🦹', kind: 'danger', w: 60, h: 46 },
+  ],
+  edges: [
+    { from: 'pw', to: 'kdf', kind: 'plain' }, { from: 'salt', to: 'kdf', kind: 'tweak' }, { from: 'kdf', to: 'kek', kind: 'key' },
+    { from: 'kek', to: 'dek', kind: 'key', label: 'unwrap' }, { from: 'dek', to: 'disk', kind: 'key' }, { from: 'evil', to: 'dek', kind: 'danger', dash: true },
+  ],
+});
+f.on('kdf', () => f.run(['pw>kdf', 'kdf>kek', 'kek>dek', 'dek>disk'], { n: 3, text: 'key' }));
+f.set('kek', { hot: true });
+g.append(K.card('K.flow (click KDF)', f));
+f.pulse('evil>dek', { n: 2, ms: 99999 });
+
+// meter + fmt
+g.append(K.card('K.meter / K.fmt', K.meter({ label: '엔트로피', value: C.entropy(xts) / 8, text: C.entropy(xts).toFixed(2), kind: 'cipher' }), K.meter({ label: '해독', value: 0.3, kind: 'danger', text: K.fmt.time(3e7 * 4000) }),
+  h('div', { class: 'mono dim' }, [0.0001, 0.4, 42, 4000, 90000, 1e6, 1e9, 1e13, 1e17, 1e30].map(K.fmt.time).join(' · ')),
+  h('div', { class: 'mono dim' }, [999, 65536, 4.2e9, 1e14, 3.4e38].map(K.fmt.num).join(' · ') + ' · ' + K.fmt.pow2(128))));
+</script>
+</body>
+</html>

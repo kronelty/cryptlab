@@ -1,0 +1,449 @@
+[
+ {
+  "id": "sectors",
+  "num": 1,
+  "file": "01-sectors.js",
+  "goal": "What a disk is: numbered sectors; files are scattered chunks tied together by an index; deleting only removes the index entry; an OS login does not protect a disk that is pulled out — encryption does.",
+  "scenes": [
+   {
+    "id": "grid",
+    "title": "칸",
+    "goal": "A file is cut into chunks that go into free numbered sectors (and may end up fragmented)."
+   },
+   {
+    "id": "map",
+    "title": "색인",
+    "goal": "The index (file table) is what ties scattered sectors into a file."
+   },
+   {
+    "id": "delete",
+    "title": "삭제",
+    "goal": "Deleting a file only erases its index entry; the data stays in the sectors and can be recovered from a raw view."
+   },
+   {
+    "id": "steal",
+    "title": "도둑",
+    "goal": "A thief who pulls the disk bypasses the login screen and reads everything; with disk encryption they get only noise."
+   }
+  ]
+ },
+ {
+  "id": "xor",
+  "num": 2,
+  "file": "02-xor.js",
+  "goal": "XOR is the reversible mixing step under every cipher; a random key hides data completely; reusing a keystream leaks; key length is the size of the haystack an attacker must search.",
+  "scenes": [
+   {
+    "id": "gate",
+    "title": "비트",
+    "goal": "XOR bit by bit, and XOR-ing with the same key twice restores the original."
+   },
+   {
+    "id": "hide",
+    "title": "숨기기",
+    "goal": "XOR with a key only hides data if the key stream is random: an all-zero key hides nothing, a short repeating key leaves the picture/pattern visible, a random key gives pure noise."
+   },
+   {
+    "id": "reuse",
+    "title": "재사용",
+    "goal": "If two messages are XOR-ed with the SAME keystream, XOR-ing the two ciphertexts cancels the key and both plaintexts show through. A different keystream per place fixes it. (This is why later chapters need a tweak/IV per sector.)"
+   },
+   {
+    "id": "space",
+    "title": "키 공간",
+    "goal": "Each extra key bit doubles the search space; small keys fall to brute force in a blink, 128-bit keys outlast the universe."
+   }
+  ]
+ },
+ {
+  "id": "aes",
+  "num": 3,
+  "file": "03-aes.js",
+  "goal": "A block cipher is a keyed, reversible scrambler of one 16-byte block. Inside AES: 10 rounds of substitute / shift / mix / add-key. One flipped bit changes about half the output (avalanche); a key that is almost right is as useless as a random one.",
+  "scenes": [
+   {
+    "id": "block",
+    "title": "블록",
+    "goal": "16 bytes in, 16 bytes out, reversible with the key. The 16 bytes sit in a 4×4 state (filled column by column)."
+   },
+   {
+    "id": "round",
+    "title": "라운드",
+    "goal": "One AES round = SubBytes (each byte replaced through the S-box table), ShiftRows (rows rotate left by 0/1/2/3), MixColumns (each column blended), AddRoundKey (XOR with the round key)."
+   },
+   {
+    "id": "rounds",
+    "title": "10라운드",
+    "goal": "The same round repeats 10 times, each with its own round key from the key schedule; readability is gone almost immediately."
+   },
+   {
+    "id": "avalanche",
+    "title": "눈사태",
+    "goal": "Flip ONE input bit (or one key bit) and about half of the 128 output bits flip; the difference spreads round by round."
+   },
+   {
+    "id": "wrongkey",
+    "title": "틀린 키",
+    "goal": "Decrypting with a key that differs in a single bit gives total garbage — there is no \"getting warmer\", so you cannot feel your way toward a key."
+   }
+  ]
+ },
+ {
+  "id": "modes",
+  "num": 4,
+  "file": "04-modes.js",
+  "goal": "A block cipher alone is not a disk cipher: how blocks are combined (the mode) decides what leaks. ECB leaks patterns; CBC chains; CTR is a keystream (fatal on a disk because overwrites reuse it); XTS mixes in the sector position and is the standard for disks. Use the shared geometry (K.art → K.img.toDisk → 64 sectors × 16 blocks).",
+  "scenes": [
+   {
+    "id": "ecb",
+    "title": "ECB",
+    "goal": "ECB encrypts every block independently with the same key, so identical plaintext blocks give identical ciphertext blocks and the picture outline survives."
+   },
+   {
+    "id": "cbc",
+    "title": "CBC",
+    "goal": "CBC XORs each plaintext block with the previous ciphertext block before encrypting (first block uses an IV, here derived from the sector number), so twins no longer match and the picture becomes noise — but changing one block changes every later ciphertext block in that chain."
+   },
+   {
+    "id": "ctr",
+    "title": "CTR",
+    "goal": "CTR encrypts a counter to make a keystream and XORs it in (chapter 02!). On a disk there is nowhere to store a fresh nonce per write, so overwriting a sector reuses the same keystream: an attacker holding the old and the new ciphertext XORs them and sees old ⊕ new plaintext."
+   },
+   {
+    "id": "xts",
+    "title": "XTS",
+    "goal": "XTS mixes the sector number and the block position into every block: twins get different ciphertext, the picture is noise, and overwriting leaks no XOR ghost."
+   },
+   {
+    "id": "arena",
+    "title": "대결",
+    "goal": "Side-by-side verdict: XTS is the best of the four for a disk (no pattern leak, no overwrite ghost, no aimed bit-flip) — but none of the four modes detects tampering (chapter 09)."
+   }
+  ]
+ },
+ {
+  "id": "xts",
+  "num": 5,
+  "file": "05-xts.js",
+  "goal": "How XTS works inside and what follows from it: two keys; a tweak made from the sector number, advanced per block by multiplying by α; the XOR–encrypt–XOR sandwich; ciphertext cannot be moved to another sector; every sector is independent (random access); and it is deterministic (changes are visible as changes).",
+  "scenes": [
+   {
+    "id": "tweak",
+    "title": "트윅",
+    "goal": "The sector number is encrypted with a second key to make a 16-byte tweak T; each following block in the sector uses T×α (a one-bit shift with a conditional XOR of 0x87). Change the sector number and every tweak changes completely."
+   },
+   {
+    "id": "xex",
+    "title": "샌드위치",
+    "goal": "One block: P ⊕ T → AES(K₁) → ⊕ T → C. The same plaintext in two sectors gives unrelated ciphertext; decryption runs the sandwich backwards."
+   },
+   {
+    "id": "move",
+    "title": "옮겨심기",
+    "goal": "An attacker who cannot read the disk can still copy an encrypted sector over another one. With ECB the plaintext moves intact (they can rearrange your data); with XTS the moved sector decrypts to garbage because its tweak no longer matches."
+   },
+   {
+    "id": "access",
+    "title": "임의 접근",
+    "goal": "Each sector is encrypted on its own, so any single sector can be read or rewritten without touching the others — essential for a disk. Contrast with one long chain across the whole disk, where rewriting an early sector forces re-encrypting everything after it."
+   },
+   {
+    "id": "same",
+    "title": "결정적",
+    "goal": "XTS has no randomness: the same data at the same place always gives the same ciphertext, and a 1-byte change alters exactly one 16-byte block. So an observer with two snapshots learns precisely which blocks changed (and when data was changed back)."
+   }
+  ]
+ },
+ {
+  "id": "keys",
+  "num": 6,
+  "file": "06-keys.js",
+  "goal": "The key hierarchy: 🔤 password → ⚙️ KDF (+🧂 salt, many iterations) → 🗝 KEK → opens a 📦 key slot in the 📇 header → 🔑 DEK (random) → encrypts the sectors. Why: slow guessing, changing the password without re-encrypting, several ways in, and the header as the single point of failure.",
+  "scenes": [
+   {
+    "id": "kdf",
+    "title": "KDF",
+    "goal": "A KDF turns a password into a key slowly on purpose (iterations) and uniquely (salt). Slow costs the user half a second once, but costs an attacker that per guess; salt makes identical passwords give different keys so precomputed tables are useless."
+   },
+   {
+    "id": "wrap",
+    "title": "금고",
+    "goal": "The password never encrypts the disk. It makes a KEK, the KEK unlocks a small box (key slot) that holds the real disk key (DEK), and the DEK decrypts the sectors. A wrong password gives a wrong KEK → the box yields garbage → detected."
+   },
+   {
+    "id": "slots",
+    "title": "슬롯",
+    "goal": "The header can hold several slots; each wraps the SAME DEK under a different KEK (another password, a recovery key, a TPM). Any one of them opens the disk; slots can be added and removed independently."
+   },
+   {
+    "id": "change",
+    "title": "비번 변경",
+    "goal": "Changing the password only re-wraps the DEK in the header (a few bytes); the sectors are untouched. Without the hierarchy (password-derived key encrypts the disk directly) every sector would have to be re-encrypted."
+   },
+   {
+    "id": "header",
+    "title": "헤더",
+    "goal": "The header is the single point of failure: if the slots are destroyed, the correct password still produces the correct KEK but there is nothing left to unwrap — every sector is permanent noise. A header backup restores everything."
+   }
+  ]
+ },
+ {
+  "id": "boot",
+  "num": 7,
+  "file": "07-boot.js",
+  "goal": "How an encrypted machine starts: something unencrypted must run first; measured boot + TPM release the key only to untampered software; the evil-maid attack; why TPM-only auto-unlock is weaker than TPM+PIN; software encryption versus a self-encrypting drive.",
+  "scenes": [
+   {
+    "id": "chain",
+    "title": "부팅",
+    "goal": "Boot is a chain: firmware → bootloader → (ask for the password, get the key) → OS. The code that asks for the password cannot itself be encrypted, so a small part of the disk is always plaintext."
+   },
+   {
+    "id": "measure",
+    "title": "측정",
+    "goal": "Measured boot: before each stage runs it is hashed into a TPM register: PCR = H(PCR ‖ stage). The TPM seals the disk key to the expected PCR value and releases it only on a match."
+   },
+   {
+    "id": "evilmaid",
+    "title": "이블 메이드",
+    "goal": "An attacker with a few minutes alone modifies the plaintext bootloader. Without measurement, the next boot runs the trojan, which records the password. With TPM measurement the PCR comes out different, the TPM refuses the key, and the tampering is noticed."
+   },
+   {
+    "id": "pin",
+    "title": "PIN",
+    "goal": "TPM-only unlock is automatic for whoever powers the machine on — including a thief: the key is released into RAM and even travels over a bus where it can be sniffed. TPM+PIN makes the TPM hold the key until a PIN is given (and it locks out after a few wrong tries). Password-only has no hardware binding or lockout."
+   },
+   {
+    "id": "who",
+    "title": "누가?",
+    "goal": "Who does the encrypting? Software encryption: the CPU encrypts, the drive only ever sees ciphertext, the key lives in RAM, and the code can be inspected. Self-encrypting drive: the drive firmware encrypts, plaintext travels down the cable, the key lives inside a closed box you must simply trust."
+   }
+  ]
+ },
+ {
+  "id": "attacks",
+  "num": 8,
+  "file": "08-attacks.js",
+  "goal": "Real attacks on disk encryption go around AES: guess the password, find the key in RAM, catch the machine in a vulnerable state, or attack the human.",
+  "scenes": [
+   {
+    "id": "brute",
+    "title": "무차별",
+    "goal": "Crack time = password space ÷ guessing speed. The password is the weak point, not the 128/256-bit key; a slow KDF multiplies the cost of every guess."
+   },
+   {
+    "id": "dict",
+    "title": "사전",
+    "goal": "Attackers do not try all strings; they try what humans choose — common passwords, words, names, dates — plus mangling rules (P@ssw0rd!, Summer2024). Length and symbols do not help if a rule generates it."
+   },
+   {
+    "id": "cold",
+    "title": "콜드 부트",
+    "goal": "While the machine is on or asleep the DEK sits in RAM. RAM does not forget instantly at power-off: bits decay over seconds, far slower when chilled. An attacker cuts power, cools the chips, boots a dumper and searches the image for the key."
+   },
+   {
+    "id": "state",
+    "title": "상태",
+    "goal": "What an attacker can do depends on the state the device is in when taken: off (key nowhere) is the only state in which full-disk encryption fully protects; sleeping or locked machines still hold the key in RAM."
+   },
+   {
+    "id": "human",
+    "title": "사람",
+    "goal": "The cheapest attacks ignore the mathematics: hardware keylogger, shoulder/camera, a fake unlock screen, coercion (\"the $5 wrench\")."
+   }
+  ]
+ },
+ {
+  "id": "leaks",
+  "num": 9,
+  "file": "09-leaks.js",
+  "goal": "What full-disk encryption (XTS) does NOT give you: it hides content but not change patterns; it does not detect tampering; SSDs keep old copies; and data that leaves the volume is no longer protected.",
+  "scenes": [
+   {
+    "id": "diff",
+    "title": "스냅샷",
+    "goal": "An attacker who images the encrypted disk twice sees which sectors changed between the copies — revealing how much was written, where and when — without any key."
+   },
+   {
+    "id": "flip",
+    "title": "비트 뒤집기",
+    "goal": "Encryption without integrity is malleable: flip one ciphertext bit and, under XTS, one 16-byte block of plaintext silently becomes garbage — no error. Under CBC the same flip also flips exactly the chosen bit in the next block (targeted edit)."
+   },
+   {
+    "id": "tag",
+    "title": "무결성",
+    "goal": "Authenticated encryption stores a small tag per sector; any modification makes the tag check fail and the read returns an error instead of silent garbage. The price: extra space for tags and slower writes."
+   },
+   {
+    "id": "ssd",
+    "title": "SSD 잔재",
+    "goal": "An SSD never overwrites in place: a logical sector is remapped to a fresh flash cell and the old cell keeps its old content until garbage collection. If you stored plaintext first and enabled encryption later, plaintext leftovers survive in cells the OS cannot even address."
+   },
+   {
+    "id": "escape",
+    "title": "탈출",
+    "goal": "The encrypted volume only protects what stays inside it. Copies leak out through cloud sync, unencrypted backups, an unencrypted swap/hibernation area, USB sticks, mail/print."
+   }
+  ]
+ },
+ {
+  "id": "erase",
+  "num": 10,
+  "file": "10-erase.js",
+  "goal": "Destroying and hiding data: overwriting is slow and incomplete; destroying the key erases everything instantly (crypto-erase); a hidden volume is indistinguishable from free space (plausible deniability) and its danger; full-disk versus per-file encryption.",
+  "scenes": [
+   {
+    "id": "wipe",
+    "title": "덮어쓰기",
+    "goal": "Erasing by overwriting every sector takes hours on a big disk and on SSDs misses remapped/spare cells."
+   },
+   {
+    "id": "crypto",
+    "title": "암호 삭제",
+    "goal": "On an encrypted disk, destroying the 32-byte DEK makes every sector permanent noise at once — even the correct password can no longer help."
+   },
+   {
+    "id": "hidden",
+    "title": "숨김 볼륨",
+    "goal": "A hidden volume lives inside the free space of an outer encrypted volume. One password opens the decoy, another opens the secret. Free space of an encrypted volume is random noise anyway, so its existence cannot be shown."
+   },
+   {
+    "id": "clobber",
+    "title": "덮임",
+    "goal": "When only the outer volume is mounted the system does not know the hidden one exists, so writing decoy data can overwrite it. Protection requires giving both passwords so the hidden region is fenced off."
+   },
+   {
+    "id": "layers",
+    "title": "디스크 vs 파일",
+    "goal": "Full-disk encryption has one key for everything: once unlocked, all files are readable until power-off. File-based encryption (phones) gives files their own keys by protection class, so some files stay locked whenever the screen is locked — but file metadata is more exposed."
+   }
+  ]
+ },
+ {
+  "id": "bdkeys",
+  "num": 11,
+  "file": "11-backdoor-keys.js",
+  "goal": "Backdoors, family 1 — \"the maker keeps a way in\": an extra hidden key holder, cloud escrow, a lock that only pretends (password checked but not bound to the key), a factory master password, and smuggling the key to a hidden place. For each: what the honest design looks like, what changes in the data structure, how the maker/attacker walks in, and what the user could (not) notice. This is for understanding and spotting such designs — keep it conceptual (no real product exploits, no real master passwords).",
+  "scenes": [
+   {
+    "id": "escrow",
+    "title": "숨은 슬롯",
+    "goal": "The header has a region that looks like unused padding/random bytes; it actually holds the DEK wrapped under the maker's key. Whoever holds that key opens any unit, no password needed."
+   },
+   {
+    "id": "cloud",
+    "title": "클라우드",
+    "goal": "A \"convenience\" default uploads the recovery key to the maker's cloud during setup. Anyone who can make the cloud hand it over (the maker, a legal order, a breach) can open the disk."
+   },
+   {
+    "id": "fake",
+    "title": "가짜 자물쇠",
+    "goal": "In a real lock the password is an ingredient of the key (no password → no key). In a fake lock the firmware just compares the password and, if equal, hands out a DEK that was stored unprotected all along. Skip the comparison (debug port, patched firmware) and the disk is open."
+   },
+   {
+    "id": "master",
+    "title": "마스터 비번",
+    "goal": "Every unit of a model ships with the same factory master password, or one computed from the serial number printed on the label. The user sets their own password; the master one keeps working."
+   },
+   {
+    "id": "stash",
+    "title": "밀반출",
+    "goal": "The firmware saves a copy of the DEK (encrypted to the maker) somewhere the user never looks: beyond the reported capacity, in a service log, or in a telemetry packet."
+   }
+  ]
+ },
+ {
+  "id": "bdmath",
+  "num": 12,
+  "file": "12-backdoor-math.js",
+  "goal": "Backdoors, family 2 — \"it looks strong but is secretly weak\": a key made from too little randomness, a random generator with a trapdoor, a quietly weakened KDF, a key with most bits fixed, and a cipher mode that is not what the box says. In each the ciphertext still looks perfectly random from outside. Conceptual/toy implementations only.",
+  "scenes": [
+   {
+    "id": "weakrng",
+    "title": "약한 난수",
+    "goal": "The DEK is 128/256 bits long but was generated from a 16-bit seed (clock, serial). It looks random — yet only 65,536 keys are possible and trying them all takes a moment."
+   },
+   {
+    "id": "klepto",
+    "title": "조작된 난수기",
+    "goal": "A trapdoor RNG (Dual_EC style): its outputs pass every randomness test, but the designer holds a secret that turns one public output (a salt/nonce stored in the clear in the header) into the generator's internal state — and from the state, the next output: the DEK."
+   },
+   {
+    "id": "weakkdf",
+    "title": "KDF 약화",
+    "goal": "The box says PBKDF2 with 600,000 iterations and salt; the firmware does 1 iteration, or drops the salt, or cuts the password to 8 characters. Unlocking still works, so the user notices nothing — but guessing becomes cheap."
+   },
+   {
+    "id": "shrink",
+    "title": "키 축소",
+    "goal": "Labelled AES-256, but only a few dozen key bits actually vary; the rest are fixed or derived from them. The ciphertext is still indistinguishable from random, so nobody can tell from outside — except the one who knows which bits are live."
+   },
+   {
+    "id": "mode",
+    "title": "바꿔치기",
+    "goal": "It claims XTS but uses ECB, or the same tweak for every sector, or only 2 rounds. Unlike the others, this family can be caught from outside with simple experiments."
+   }
+  ]
+ },
+ {
+  "id": "detective",
+  "num": 13,
+  "file": "13-detective.js",
+  "goal": "A deduction game that turns the two backdoor chapters into a skill: given a black-box drive, run experiments, read the evidence, name the backdoor. Evidence is always visual (maps, bars, diffs, scatter) — the tool never states the conclusion.",
+  "scenes": [
+   {
+    "id": "tools",
+    "title": "도구",
+    "goal": "Meet the seven instruments and what clean vs dirty evidence looks like for each."
+   },
+   {
+    "id": "case1",
+    "title": "사건 1",
+    "goal": "One drive, one planted backdoor (fixed). Run tools, then accuse."
+   },
+   {
+    "id": "case2",
+    "title": "사건 2",
+    "goal": "A clean drive: every test comes back normal; the right answer is \"깨끗함\". Teaches not to accuse without evidence."
+   },
+   {
+    "id": "case3",
+    "title": "사건 3",
+    "goal": "Two backdoors at once; both must be named."
+   },
+   {
+    "id": "endless",
+    "title": "무한",
+    "goal": "Random cases (seeded with C.rng), a streak counter, fewer tool uses allowed per case so the learner must choose experiments wisely."
+   }
+  ]
+ },
+ {
+  "id": "boss",
+  "num": 14,
+  "file": "14-boss.js",
+  "goal": "The finale: put everything together. See the whole pipeline working end to end, design your own disk-encryption setup, watch every attacker from the course go at it, and learn that security is the weakest link and always a trade-off.",
+  "scenes": [
+   {
+    "id": "tour",
+    "title": "전체 지도",
+    "goal": "The complete system in one picture, from password to sector, with every protection the course covered attached to the part it protects."
+   },
+   {
+    "id": "siege",
+    "title": "공성전",
+    "goal": "Design a setup, then survive nine attackers. Each attacker breaks exactly the component that is weak."
+   },
+   {
+    "id": "match",
+    "title": "짝짓기",
+    "goal": "Recall: which defence answers which attack."
+   },
+   {
+    "id": "budget",
+    "title": "하드 모드",
+    "goal": "Security costs convenience and speed; you cannot max everything, so you defend against the threats you actually face."
+   }
+  ]
+ }
+]
